@@ -19,4 +19,5 @@ func main() {
 	fmt.Println("Welcome to blog api")
 	fmt.Println(os.Getenv("DB_url"))
 
+
 }
