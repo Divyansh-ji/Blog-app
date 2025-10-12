@@ -78,3 +78,33 @@ func DeletePost(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"post": post})
 
 }
+func GetAllPostsByUser(c *gin.Context) {
+	// 1️⃣ Get the user ID from URL
+	userID := c.Param("id")
+
+	// 2️⃣ Define a slice to hold posts
+	var posts []models.Post
+
+	// 3️⃣ Fetch posts that belong to this user
+	// Preload("Author") loads full author info from User table
+	if err := database.DB.
+		Where("author_id = ?", userID).
+		Preload("Author").
+		Order("created_at desc").
+		Find(&posts).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch posts"})
+		return
+	}
+
+	// 4️⃣ If no posts found
+	if len(posts) == 0 {
+		c.JSON(http.StatusOK, gin.H{"message": "No posts found for this user"})
+		return
+	}
+
+	// 5️⃣ Return posts as JSON
+	c.JSON(http.StatusOK, gin.H{
+		"count": len(posts),
+		"posts": posts,
+	})
+}
