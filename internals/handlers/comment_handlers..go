@@ -25,17 +25,13 @@ func AddCommentToPost(c *gin.Context) {
 	}
 
 	// 3️⃣ Get user ID from JWT (assuming AuthMiddleware sets "userID")
-	userID, exists := c.Get("userID")
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-		return
-	}
+	userID := c.MustGet("userID").(uint)
 
 	// 4️⃣ Create comment object
 	comment := models.Comment{
 		Body:     input.Body,
 		PostID:   parseUint(postID),
-		AuthorID: userID.(uint),
+		AuthorID: userID,
 	}
 
 	// 5️⃣ Save to DB

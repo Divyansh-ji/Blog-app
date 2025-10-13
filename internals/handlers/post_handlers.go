@@ -18,7 +18,7 @@ func Createpost(c *gin.Context) {
 		})
 		return
 	}
-	post.AuthorID = c.MustGet("UserID").(uint)
+	post.AuthorID = c.MustGet("userID").(uint)
 	if err := database.DB.Create(&post).Error; err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"message": "internal server error",
@@ -107,4 +107,52 @@ func GetAllPostsByUser(c *gin.Context) {
 		"count": len(posts),
 		"posts": posts,
 	})
+}
+
+func UpdatePost(c *gin.Context) {
+	id := c.Param("id")
+	idint, err := strconv.Atoi(id)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid post ID"})
+		return
+	}
+
+	// Get the post
+	var post models.Post
+	if err := database.DB.First(&post, idint).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Post not found"})
+		return
+	}
+
+	// Check if user is the author
+	userID := c.MustGet("userID").(uint)
+	if post.AuthorID != userID {
+		c.JSON(http.StatusForbidden, gin.H{"error": "You can only update your own posts"})
+		return
+	}
+
+	// Parse update data
+	var updateData struct {
+		Title   string `json:"title"`
+		Content string `json:"content"`
+	}
+	if err := c.ShouldBindJSON(&updateData); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Update the post
+	if updateData.Title != "" {
+		post.Title = updateData.Title
+	}
+	if updateData.Content != "" {
+		post.Content = updateData.Content
+	}
+
+	if err := database.DB.Save(&post).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update post"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Post updated successfully", "post": post})
 }

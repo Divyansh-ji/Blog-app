@@ -11,14 +11,15 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// authorization
+// SignUp handles user registration
 func SignUp(c *gin.Context) {
 	//take the info from the request body
 	var users struct {
-		Email    string
-		Password string
+		Name     string `json:"name" binding:"required"`
+		Email    string `json:"email" binding:"required,email"`
+		Password string `json:"password" binding:"required,min=6"`
 	}
-	if err := c.ShouldBind(&users); err != nil {
+	if err := c.ShouldBindJSON(&users); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 
@@ -30,6 +31,7 @@ func SignUp(c *gin.Context) {
 
 	}
 	user := models.User{
+		Name:     users.Name,
 		Email:    users.Email,
 		Password: string(hashed),
 	}
@@ -43,8 +45,8 @@ func SignUp(c *gin.Context) {
 }
 func Login(c *gin.Context) {
 	var users struct {
-		Email    string
-		Password string
+		Email    string `json:"email" binding:"required,email"`
+		Password string `json:"password" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&users); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -53,9 +55,9 @@ func Login(c *gin.Context) {
 		return
 	}
 	var user models.User
-	database.DB.Find(&user, "eamil = ?", user.Email)
+	database.DB.First(&user, "email = ?", users.Email)
 	if user.ID == 0 {
-		c.JSON(404, gin.H{"error": "invalide user /login credentialas"})
+		c.JSON(404, gin.H{"error": "invalid user / login credentials"})
 		return
 	}
 
@@ -105,10 +107,19 @@ func Logout(c *gin.Context) {
 
 }
 
-func Validate(c *gin.Context) {
+// GetProfile returns the current user's profile
+func GetProfile(c *gin.Context) {
+	user, exists := c.Get("user")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found in context"})
+		return
+	}
 
-	c.JSON(200, gin.H{
-		"message": "i am logged in",
+	// Convert to User model and exclude password
+	userModel := user.(models.User)
+	userModel.Password = ""
+
+	c.JSON(http.StatusOK, gin.H{
+		"user": userModel,
 	})
-
 }
